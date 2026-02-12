@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>شيعة الذهبية | بلياردو + XO + تحدي رسم</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: var(--bg-color, #0a0f1e);
+            color: var(--text-color, white);
+            font-family: system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            transition: background 0.2s, color 0.2s;
+        }
+        :root {
+            --bg-color: #0a0f1e;
+            --text-color: white;
+            --glass-bg: rgba(255,255,255,0.05);
+            --border-color: rgba(255,255,255,0.1);
+            --primary: #4ade80;
+        }
+        body.light-mode {
+            --bg-color: #f0f4fa;
+            --text-color: #0a0f1e;
+            --glass-bg: rgba(10,15,30,0.05);
+            --border-color: rgba(10,15,30,0.1);
+            --primary: #059669;
+        }
+        .glass { background: var(--glass-bg); backdrop-filter: blur(8px); border: 1px solid var(--border-color); }
+        .glass-card { background: var(--glass-bg); backdrop-filter: blur(8px); border: 1px solid var(--border-color); border-radius: 24px; padding: 20px; }
+        button { background: #1e293b; border-radius: 40px; padding: 12px 20px; font-weight: 700; transition: 0.05s; color: white; border: none; }
+        button:active { transform: scale(0.96); background: #2d3a4f; }
+        .hidden { display: none !important; }
+        #chatMessages { height: 60vh; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; }
+        canvas { display: block; width: 100%; height: auto; border-radius: 20px; border: 3px solid var(--primary); touch-action: none; }
+        .emoji-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+        .emoji-btn { background: rgba(255,255,255,0.1); border-radius: 60px; padding: 12px; font-size: 32px; border: 2px solid transparent; }
+        .emoji-btn.selected { border-color: var(--primary); background: rgba(74,222,128,0.2); }
+        .player-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-height: 120px; overflow-y: auto; padding: 8px; }
+        .player-card { background: rgba(255,255,255,0.1); border-radius: 30px; padding: 6px 12px; display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,0.2); }
+        .xo-cell { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.1); border-radius: 20px; font-size: 3rem; }
+        .post-card { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 16px; margin-bottom: 12px; }
+        .post-image { max-width: 100%; border-radius: 12px; margin-top: 8px; }
+        .vote-btn { font-size: 1.5rem; padding: 16px 24px; border-radius: 60px; display: inline-flex; align-items: center; gap: 12px; }
+    </style>
+</head>
+<body class="p-2 flex flex-col items-center min-h-screen">
+
+    <!-- ===== شاشة الدخول (كل مرة – لا حفظ) ===== -->
+    <div id="entryScreen" class="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4">
+        <div class="glass-card max-w-sm w-full text-center border border-emerald-500/60">
+            <h1 class="text-4xl font-black text-emerald-400 mb-1">⚔️ شيعة الذهبية</h1>
+            <p class="text-white/60 mb-4">اختر اسمك وانطلق</p>
+            <input id="userName" type="text" placeholder="اسمك" maxlength="12" class="w-full bg-white/10 border border-white/20 rounded-full px-5 py-2 mb-4 text-center text-white text-lg outline-none focus:border-emerald-400">
+            <div class="emoji-grid">
+                <div class="emoji-btn" onclick="selectEmoji('😡')">😡</div>
+                <div class="emoji-btn" onclick="selectEmoji('😇')">😇</div>
+                <div class="emoji-btn" onclick="selectEmoji('😈')">😈</div>
+                <div class="emoji-btn" onclick="selectEmoji('⚔️')">⚔️</div>
+                <div class="emoji-btn" onclick="selectEmoji('🛡️')">🛡️</div>
+                <div class="emoji-btn" onclick="selectEmoji('🏹')">🏹</div>
+            </div>
+            <button onclick="enterApp()" class="w-full bg-emerald-600 py-3 rounded-full text-xl font-bold shadow-lg">🔰 دخول</button>
+        </div>
+    </div>
+
+    <!-- ===== شاشة تعديل البروفايل (مؤقت) ===== -->
+    <div id="editProfileScreen" class="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4 hidden">
+        <div class="glass-card max-w-sm w-full text-center border border-emerald-500/60">
+            <h2 class="text-3xl font-bold text-emerald-400 mb-4">✏️ تعديل البروفايل</h2>
+            <input id="editName" type="text" placeholder="الاسم الجديد" maxlength="12" class="w-full bg-white/10 border border-white/20 rounded-full px-5 py-2 mb-4 text-center text-white text-lg outline-none focus:border-emerald-400">
+            <div class="emoji-grid">
+                <div class="emoji-btn" onclick="setEditEmoji('😡')">😡</div>
+                <div class="emoji-btn" onclick="setEditEmoji('😇')">😇</div>
+                <div class="emoji-btn" onclick="setEditEmoji('😈')">😈</div>
+                <div class="emoji-btn" onclick="setEditEmoji('⚔️')">⚔️</div>
+                <div class="emoji-btn" onclick="setEditEmoji('🛡️')">🛡️</div>
+                <div class="emoji-btn" onclick="setEditEmoji('🏹')">🏹</div>
+            </div>
+            <button onclick="updateProfile()" class="w-full bg-emerald-600 py-3 rounded-full text-xl font-bold shadow-lg mt-4">💾 حفظ</button>
+            <button onclick="closeEditProfile()" class="w-full mt-2 bg-slate-700 py-2 rounded-full text-lg">❌ إلغاء</button>
+        </div>
+    </div>
+
+    <!-- ===== الهيدر – 9 أقسام ===== -->
+    <header class="w-full max-w-lg glass p-2 rounded-2xl mb-2 flex justify-between items-center sticky top-0 z-40">
+        <div class="flex gap-1 overflow-x-auto">
+            <button onclick="switchTab('chat')" class="p-2 bg-emerald-500/20 rounded-lg text-xl" title="دردشة">💬</button>
+            <button onclick="switchTab('arena')" class="p-2 bg-red-500/20 rounded-lg text-xl" title="حلبة">🥊</button>
+            <button onclick="switchTab('xo')" class="p-2 bg-pink-500/30 rounded-lg text-xl" title="XO">❌⭕</button>
+            <button onclick="switchTab('news')" class="p-2 bg-blue-500/30 rounded-lg text-xl" title="أخبار">📰</button>
+            <button onclick="switchTab('draw')" class="p-2 bg-purple-500/20 rounded-lg text-xl" title="رسم 1">🎨1</button>
+            <button onclick="switchTab('draw2')" class="p-2 bg-purple-700/30 rounded-lg text-xl" title="رسم 2">🎨2</button>
+            <button onclick="switchTab('billiards')" class="p-2 bg-cyan-500/30 rounded-lg text-xl" title="بلياردو">🎱</button>
+            <button onclick="switchTab('drawChallenge')" class="p-2 bg-orange-500/30 rounded-lg text-xl" title="تحدي رسم">🎯</button>
+        </div>
+        <div class="flex items-center gap-2">
+            <span id="headerEmoji" class="text-2xl">😇</span>
+            <span id="headerName" class="text-sm font-bold text-emerald-300">ضيف</span>
+            <button onclick="openEditProfile()" class="p-1 bg-white/10 rounded-full text-sm" title="تعديل البروفايل">✏️</button>
+            <button onclick="toggleTheme()" class="p-1 bg-white/10 rounded-full text-sm" id="themeToggle">🌙</button>
+        </div>
+    </header>
+
+    <!-- ===== 1. الدردشة ===== -->
+    <main id="tab-chat" class="w-full max-w-lg flex-1 flex flex-col hidden">
+        <div id="chatMessages" class="flex-1 glass rounded-2xl mb-2 overflow-y-auto"></div>
+        <div class="flex gap-2">
+            <input id="chatInput" type="text" placeholder="اكتب رسالة..." class="flex-1 bg-white/10 rounded-full px-4 py-2 outline-none text-white">
+            <button onclick="sendMessage()" class="bg-emerald-500 px-5 rounded-full text-2xl shadow-lg">🚀</button>
+        </div>
+    </main>
+
+    <!-- ===== 2. حلبة الصدام + تحديات مباشرة ===== -->
+    <main id="tab-arena" class="hidden w-full max-w-lg flex flex-col items-center">
+        <div class="w-full glass p-2 rounded-2xl mb-2 flex justify-between items-center">
+            <span class="text-sm text-emerald-400">🥊 حلبة الصدام</span>
+            <button onclick="cleanArena()" class="bg-red-700/60 px-3 py-1 rounded-full text-xs border border-red-400">🧹 مسح</button>
+        </div>
+        <canvas id="arenaCanvas" width="320" height="320" class="bg-slate-800 rounded-3xl mb-2 border-4 border-emerald-500/50"></canvas>
+        <div class="grid grid-cols-3 gap-2 w-64">
+            <div></div><button onpointerdown="moveArena(0,-15)" class="bg-slate-700 p-3 text-3xl rounded-2xl">⬆️</button><div></div>
+            <button onpointerdown="moveArena(-15,0)" class="bg-slate-700 p-3 text-3xl rounded-2xl">⬅️</button>
+            <button onclick="arenaAttack()" class="bg-orange-600 p-3 text-3xl rounded-2xl">💥</button>
+            <button onpointerdown="moveArena(15,0)" class="bg-slate-700 p-3 text-3xl rounded-2xl">➡️</button>
+            <div></div><button onpointerdown="moveArena(0,15)" class="bg-slate-700 p-3 text-3xl rounded-2xl">⬇️</button><div></div>
+        </div>
+        <div class="w-full glass p-2 rounded-2xl mt-2">
+            <p class="text-xs text-emerald-300 mb-2">⚔️ لاعبون متصلون – تحدَّهم في تحدي الرسم</p>
+            <div id="arenaPlayerList" class="player-list"></div>
+        </div>
+    </main>
+
+    <!-- ===== 3. XO (تيك تاك تو) ===== -->
+    <main id="tab-xo" class="hidden w-full max-w-lg flex flex-col items-center">
+        <div class="glass-card w-full text-center">
+            <h2 class="text-xl font-bold text-pink-400 mb-2">❌⭕ XO</h2>
+            <div id="xoStatus" class="text-sm mb-3">⏳ ابحث عن خصم...</div>
+            <div class="grid grid-cols-3 gap-2 mb-3 w-64 mx-auto" id="xoBoard"></div>
+            <div class="flex gap-2 mt-2">
+                <button onclick="xoFindMatch()" class="bg-emerald-600 px-4 py-2 rounded-full text-lg flex-1">🔍 ابحث</button>
+                <button onclick="xoResetBoard()" class="bg-blue-600 px-4 py-2 rounded-full text-lg flex-1">🔄 جديد</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===== 4. أخبار – منشورات ===== -->
+    <main id="tab-news" class="hidden w-full max-w-lg flex flex-col items-center">
+        <div class="glass-card w-full text-center mb-3">
+            <h2 class="text-xl font-bold text-blue-400 mb-2">📰 الأخبار</h2>
+            <textarea id="postContent" rows="2" placeholder="اكتب خبرك هنا..." class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-2 text-white outline-none focus:border-blue-400 mb-2"></textarea>
+            <input id="postImageUrl" type="text" placeholder="رابط الصورة (اختياري)" class="w-full bg-white/10 border border-white/20 rounded-full px-4 py-2 text-white outline-none focus:border-blue-400 mb-2">
+            <button onclick="createPost()" class="bg-blue-600 px-6 py-2 rounded-full text-lg w-full">📢 نشر</button>
+        </div>
+        <div id="postsFeed" class="w-full space-y-2"></div>
+    </main>
+
+    <!-- ===== 5. لوحة رسم 1 ===== -->
+    <main id="tab-draw" class="hidden w-full max-w-lg flex flex-col items-center">
+        <canvas id="drawCanvas" width="300" height="350" class="bg-white rounded-2xl border-4 border-white/30 mb-2"></canvas>
+        <div class="flex gap-3 items-center">
+            <input type="color" id="drawColor" value="#ff0000" class="w-10 h-10 rounded-full border-2 border-white">
+            <button onclick="clearDraw()" class="bg-red-600 px-5 py-1 rounded-full text-lg">🧽 مسح</button>
+        </div>
+    </main>
+
+    <!-- ===== 6. لوحة رسم 2 ===== -->
+    <main id="tab-draw2" class="hidden w-full max-w-lg flex flex-col items-center">
+        <canvas id="drawCanvas2" width="300" height="350" class="bg-white rounded-2xl border-4 border-blue-400 mb-2"></canvas>
+        <div class="flex gap-3 items-center">
+            <input type="color" id="drawColor2" value="#0000ff" class="w-10 h-10 rounded-full border-2 border-white">
+            <button onclick="clearDraw2()" class="bg-red-600 px-5 py-1 rounded-full text-lg">🧽 مسح</button>
+        </div>
+    </main>
+
+    <!-- ===== 7. بلياردو فردي 🎱 ===== -->
+    <main id="tab-billiards" class="hidden w-full max-w-lg flex flex-col items-center">
+        <div class="glass-card w-full text-center">
+            <h2 class="text-xl font-bold text-cyan-400 mb-2">🎱 بلياردو فردي</h2>
+            <canvas id="billiardsCanvas" width="320" height="350" class="bg-green-900 mb-2"></canvas>
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm">⏺️ اسحب من الكرة البيضاء</span>
+                <span id="billiardsScore" class="font-bold text-yellow-400">0 إصابة</span>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="resetBilliards()" class="bg-emerald-600 px-4 py-2 rounded-full text-lg flex-1">🔄 كرات جديدة</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===== 8. تحدي الرسم + تصويت نعم/لا 🎯 ===== -->
+    <main id="tab-drawChallenge" class="hidden w-full max-w-lg flex flex-col items-center">
+        <div class="glass-card w-full text-center">
+            <h2 class="text-xl font-bold text-orange-400 mb-2">🎯 تحدي الرسم – صوت للفائز</h2>
+            <canvas id="challengeCanvas" width="300" height="300" class="bg-white rounded-2xl border-4 border-orange-400 mb-2"></canvas>
+            <div class="flex gap-2 justify-center mb-4">
+                <input type="color" id="challengeColor" value="#ff6600" class="w-10 h-10 rounded-full border-2 border-white">
+                <button onclick="clearChallengeDraw()" class="bg-red-600 px-4 py-2 rounded-full text-sm">🧽 مسح</button>
+            </div>
+            <div class="flex justify-around items-center mb-4">
+                <div class="text-center">
+                    <button id="voteYesBtn" onclick="voteYes()" class="vote-btn bg-green-600">✅ نعم <span id="voteYesCount" class="text-2xl font-bold">0</span></button>
+                </div>
+                <div class="text-center">
+                    <button id="voteNoBtn" onclick="voteNo()" class="vote-btn bg-red-600">❌ لا <span id="voteNoCount" class="text-2xl font-bold">0</span></button>
+                </div>
+            </div>
+            <button onclick="resetVotes()" class="bg-gray-600 px-6 py-3 rounded-full text-lg">🔄 إعادة تصويت</button>
+            <p class="text-xs text-white/50 mt-2">كل ضغطة تزيد العداد. يمكنك التصويت عدة مرات.</p>
+        </div>
+    </main>
+
+    <script>
+        // ###################################################################
+        //   شيعة الذهبية – النسخة الكاملة المستقرة
+        //   ✅ بلياردو فردي (فيزياء بسيطة)  
+        //   ✅ XO جماعي مع Firebase  
+        //   ✅ أخبار + صور  
+        //   ✅ رسم جماعي (لوحتان) – لا يختفي  
+        //   ✅ تحدي رسم + تصويت نعم/لا + إعادة تعيين  
+        //   ✅ حلبة تحديات (تحدي → يفتح تحدي الرسم)  
+        //   ✅ دردشة + هدايا (وردة)  
+        //   ✅ وضع ليلي/نهاري  
+        //   ✅ بروفايل مؤقت (تعديل الاسم والإيموجي)  
+        //   ✅ لا كرة قدم  
+        // ###################################################################
+
+        // ---------- إعداد Firebase REST API ----------
+        const FIREBASE_URL = 'https://shiaapp-9e42a-default-rtdb.firebaseio.com';
+
+        // ---------- بيانات المستخدم (جلسة مؤقتة) ----------
+        let myId = 'U' + Date.now() + '-' + Math.random().toString(36).substring(2,6);
+        let myName = '';
+        let myEmoji = '⚔️';
+        let editEmoji = '⚔️';
+
+        // ---------- متغيرات الألعاب ----------
+        let arenaPlayers = {};
+        let xoMatch = null;
+        let challengeCanvas, challengeCtx, isDrawingChallenge = false, lastPointChallenge = null, drawTimerChallenge = null;
+
+        // ---------- عناصر الصفحة ----------
+        const chatMessagesDiv = document.getElementById('chatMessages');
+        const arenaCanvas = document.getElementById('arenaCanvas');
+        const aCtx = arenaCanvas.getContext('2d');
+        const dCanvas = document.getElementById('drawCanvas');
+        const dCtx = dCanvas.getContext('2d');
+        const dCanvas2 = document.getElementById('drawCanvas2');
+        const dCtx2 = dCanvas2.getContext('2d');
+        const bCanvas = document.getElementById('billiardsCanvas');
+        const bCtx = bCanvas.getContext('2d');
+        const drawColor = document.getElementById('drawColor');
+        const drawColor2 = document.getElementById('drawColor2');
+        const postsFeed = document.getElementById('postsFeed');
+        const voteYesSpan = document.getElementById('voteYesCount');
+        const voteNoSpan = document.getElementById('voteNoCount');
+
+        // ---------- متغيرات الرسم ----------
+        let isDrawing = false, lastPoint = null, drawTimer = null;
+        let isDrawing2 = false, lastPoint2 = null, drawTimer2 = null;
+        let arenaMoveTimer = null, arenaFrame = null;
+        let billiardsFrame = null, billiardsBalls = [], billiardsScore = 0, isAiming = false, aimStart = {x:0,y:0}, aimEnd = {x:0,y:0};
+
+        // ---------- متغيرات XO ----------
+        let xoMatchInterval = null;
+
+        // ---------- متغيرات التصويت ----------
+        let voteInterval = null;
+
+        // ========== 1. دوال الدخول والبروفايل المؤقت ==========
+        window.selectEmoji = function(emoji) {
+            myEmoji = emoji;
+            document.querySelectorAll('#entryScreen .emoji-btn').forEach(btn => btn.classList.remove('selected'));
+            event.target.classList.add('selected');
+        };
+
+        window.enterApp = function() {
+            myName = document.getElementById('userName').value.trim() || 'مبارز';
+            document.getElementById('headerEmoji').innerText = myEmoji;
+            document.getElementById('headerName').innerText = myName;
+            document.getElementById('entryScreen').style.display = 'none';
+            // تسجيل في الحلبة
+            fetch(`${FIREBASE_URL}/arena/${myId}.json`, {
+                method: 'PUT',
+                body: JSON.stringify({ x: 160, y: 160, name: myName, emoji: myEmoji, score: 0 })
+            });
+            switchTab('chat');
+        };
+
+        // تعديل البروفايل (مؤقت، لا يحفظ بعد الخروج)
+        window.openEditProfile = function() {
+            document.getElementById('editName').value = myName;
+            document.getElementById('editProfileScreen').classList.remove('hidden');
+            editEmoji = myEmoji;
+        };
+        window.closeEditProfile = function() {
+            document.getElementById('editProfileScreen').classList.add('hidden');
+        };
+        window.setEditEmoji = function(emoji) {
+            editEmoji = emoji;
+            document.querySelectorAll('#editProfileScreen .emoji-btn').forEach(btn => btn.classList.remove('selected'));
+            event.target.classList.add('selected');
+        };
+        window.updateProfile = function() {
+            const newName = document.getElementById('editName').value.trim();
+            if (newName) myName = newName;
+            myEmoji = editEmoji;
+            document.getElementById('headerEmoji').innerText = myEmoji;
+            document.getElementById('headerName').innerText = myName;
+            // تحديث في الحلبة
+            if (arenaPlayers[myId]) {
+                fetch(`${FIREBASE_URL}/arena/${myId}.json`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ name: myName, emoji: myEmoji })
+                });
+            }
+            closeEditProfile();
+        };
+
+        // ========== 2. الدردشة + هدايا ==========
+        window.sendMessage = async function() {
+            const inp = document.getElementById('chatInput');
+            const txt = inp.value.trim();
+            if (!txt) return;
+            const msg = { name: myName, emoji: myEmoji, text: txt, timestamp: Date.now() };
+            await fetch(`${FIREBASE_URL}/chat.json`, { method: 'POST', body: JSON.stringify(msg) });
+            inp.value = '';
+        };
+
+        window.sendGift = function(targetName) {
+            const gifts = ['🌹']; // وردة فقط كما طلبت
+            const gift = gifts[0];
+            fetch(`${FIREBASE_URL}/chat.json`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    name: '🎁', emoji: '🎁',
+                    text: `${myName} أهدى ${gift} إلى ${targetName}! ❤️`,
+                    timestamp: Date.now()
+                })
+            });
+        };
+
+        async function loadMessages() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/chat.json?orderBy="$key"&limitToLast=30`);
+                const data = await res.json();
+                if (!data) { chatMessagesDiv.innerHTML = ''; return; }
+                chatMessagesDiv.innerHTML = '';
+                const keys = Object.keys(data).reverse();
+                keys.forEach(key => {
+                    const msg = data[key];
+                    const div = document.createElement('div');
+                    div.className = 'glass p-2 rounded-lg text-xs flex gap-2 items-center mb-1';
+                    let giftBtn = '';
+                    if (msg.name && msg.name !== myName && msg.name !== '🎁') {
+                        giftBtn = `<button onclick="sendGift('${msg.name}')" class="mr-2 text-pink-400 text-sm px-2 py-1 bg-pink-900/30 rounded-full">🌹 هدية</button>`;
+                    }
+                    div.innerHTML = `<span class="text-2xl">${msg.emoji || '💬'}</span>
+                        <span class="font-bold text-emerald-300">${msg.name || '?'}:</span>
+                        <span class="text-white/90">${msg.text}</span>${giftBtn}`;
+                    chatMessagesDiv.appendChild(div);
+                });
+                chatMessagesDiv.scrollTop = chatMessagesDiv.scrollHeight;
+            } catch(e) { console.log('Chat error:', e); }
+        }
+        loadMessages();
+        setInterval(loadMessages, 2000);
+
+        // ========== 3. حلبة المصارعة ==========
+        async function loadArenaPlayers() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/arena.json`);
+                const data = await res.json();
+                arenaPlayers = data || {};
+                updatePlayerList();
+                if (!document.getElementById('tab-arena').classList.contains('hidden')) drawArena();
+            } catch(e) { console.log('Arena load error:', e); }
+        }
+        loadArenaPlayers();
+        setInterval(loadArenaPlayers, 1000);
+
+        function updatePlayerList() {
+            const list = document.getElementById('arenaPlayerList');
+            if (!list) return;
+            list.innerHTML = '';
+            for (let id in arenaPlayers) {
+                if (id === myId) continue;
+                let p = arenaPlayers[id];
+                const card = document.createElement('div');
+                card.className = 'player-card';
+                card.innerHTML = `<span class="text-2xl">${p.emoji || '👤'}</span>
+                    <span class="text-sm">${p.name || '?'}</span>
+                    <button onclick="challengeFromArena('${id}')" class="bg-yellow-600 px-3 py-1 rounded-full text-xs">🎯 تحدى</button>`;
+                list.appendChild(card);
+            }
+        }
+
+        window.challengeFromArena = async function(targetId) {
+            const target = arenaPlayers[targetId];
+            if (!target) return;
+            // فقط يفتح تبويب تحدي الرسم (التحدي عبارة عن رسم وتصويت)
+            switchTab('drawChallenge');
+            // رسالة في الدردشة
+            fetch(`${FIREBASE_URL}/chat.json`, {
+                method: 'POST',
+                body: JSON.stringify({ name: '🎯', emoji: '🎯', text: `${myName} تحدى ${target.name} في تحدي الرسم!`, timestamp: Date.now() })
+            });
+        };
+
+        window.moveArena = (dx, dy) => {
+            let me = arenaPlayers[myId] || { x:160, y:160, name:myName, emoji:myEmoji, score:0 };
+            me.x = Math.min(300, Math.max(20, me.x + dx));
+            me.y = Math.min(300, Math.max(20, me.y + dy));
+            if (!arenaMoveTimer) {
+                arenaMoveTimer = setTimeout(() => {
+                    fetch(`${FIREBASE_URL}/arena/${myId}.json`, { method: 'PUT', body: JSON.stringify(me) });
+                    arenaMoveTimer = null;
+                }, 80);
+            }
+        };
+
+        window.arenaAttack = () => {
+            let me = arenaPlayers[myId];
+            if (!me) return;
+            for (let id in arenaPlayers) {
+                if (id !== myId) {
+                    let p = arenaPlayers[id];
+                    let dist = Math.hypot(p.x - me.x, p.y - me.y);
+                    if (dist < 70) {
+                        let angle = Math.atan2(p.y - me.y, p.x - me.x);
+                        fetch(`${FIREBASE_URL}/arena/${id}.json`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ x: p.x + Math.cos(angle)*50, y: p.y + Math.sin(angle)*50 })
+                        });
+                    }
+                }
+            }
+        };
+
+        window.cleanArena = () => { fetch(`${FIREBASE_URL}/arena.json`, { method: 'DELETE' }); };
+
+        function drawArena() {
+            if (!document.getElementById('tab-arena').classList.contains('hidden')) {
+                aCtx.clearRect(0,0,320,320);
+                for (let id in arenaPlayers) {
+                    let p = arenaPlayers[id];
+                    aCtx.font = '38px Arial';
+                    aCtx.fillText(p.emoji || '👤', p.x-20, p.y+10);
+                    aCtx.font = '10px system-ui';
+                    aCtx.fillStyle = '#ccc';
+                    aCtx.fillText(p.name || '?', p.x-25, p.y-25);
+                    if (id === myId) {
+                        aCtx.strokeStyle = '#4ade80';
+                        aCtx.lineWidth = 3;
+                        aCtx.strokeRect(p.x-25, p.y-35, 50, 50);
+                    }
+                }
+                arenaFrame = requestAnimationFrame(drawArena);
+            }
+        }
+
+        // ========== 4. XO (تيك تاك تو) ==========
+        window.xoFindMatch = async function() {
+            const res = await fetch(`${FIREBASE_URL}/xoPending.json`);
+            const pending = await res.json();
+            if (!pending) {
+                await fetch(`${FIREBASE_URL}/xoPending.json`, { method: 'PUT', body: JSON.stringify({ id: myId, name: myName, emoji: myEmoji }) });
+                document.getElementById('xoStatus').innerText = '⏳ في انتظار خصم...';
+            } else {
+                if (pending.id === myId) return;
+                const matchId = 'xo_' + Date.now();
+                const match = {
+                    playerX: { id: pending.id, name: pending.name, emoji: pending.emoji },
+                    playerO: { id: myId, name: myName, emoji: myEmoji },
+                    board: ['','','','','','','','',''],
+                    turn: 'X',
+                    status: 'playing',
+                    winner: null
+                };
+                await fetch(`${FIREBASE_URL}/xo/${matchId}.json`, { method: 'PUT', body: JSON.stringify(match) });
+                await fetch(`${FIREBASE_URL}/xoPending.json`, { method: 'DELETE' });
+                xoMatch = { id: matchId, ...match };
+                switchTab('xo');
+                displayXOBoard();
+                // استماع للتغييرات
+                if (xoMatchInterval) clearInterval(xoMatchInterval);
+                xoMatchInterval = setInterval(() => loadXOMatch(matchId), 500);
+            }
+        };
+
+        async function loadXOMatch(matchId) {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/xo/${matchId}.json`);
+                const data = await res.json();
+                if (data) { xoMatch = data; xoMatch.id = matchId; displayXOBoard(); }
+            } catch(e) {}
+        }
+
+        function displayXOBoard() {
+            if (!xoMatch) return;
+            const statusEl = document.getElementById('xoStatus');
+            if (xoMatch.status === 'finished') {
+                statusEl.innerText = xoMatch.winner ? `🏆 الفائز: ${xoMatch.winner.name}` : '🤝 تعادل!';
+            } else {
+                statusEl.innerText = `⚔️ دور: ${xoMatch.turn === 'X' ? '❌' : '⭕'} (${xoMatch.turn === 'X' ? xoMatch.playerX.name : xoMatch.playerO.name})`;
+            }
+            let html = '';
+            for (let i=0; i<9; i++) {
+                html += `<button onclick="xoMove(${i})" class="xo-cell glass text-5xl">${xoMatch.board[i]}</button>`;
+            }
+            document.getElementById('xoBoard').innerHTML = html;
+        }
+
+        window.xoMove = async function(index) {
+            if (!xoMatch || xoMatch.status !== 'playing') return;
+            if (xoMatch.board[index] !== '') return;
+            const isX = xoMatch.playerX.id === myId;
+            const myTurn = (xoMatch.turn === 'X' && isX) || (xoMatch.turn === 'O' && !isX);
+            if (!myTurn) return;
+            xoMatch.board[index] = xoMatch.turn;
+            const winPatterns = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            let winner = null;
+            for (let p of winPatterns) {
+                if (xoMatch.board[p[0]] && xoMatch.board[p[0]] === xoMatch.board[p[1]] && xoMatch.board[p[1]] === xoMatch.board[p[2]]) {
+                    winner = xoMatch.board[p[0]];
+                    break;
+                }
+            }
+            if (winner) {
+                const winnerObj = winner === 'X' ? xoMatch.playerX : xoMatch.playerO;
+                xoMatch.status = 'finished'; xoMatch.winner = { id: winnerObj.id, name: winnerObj.name };
+                await fetch(`${FIREBASE_URL}/xo/${xoMatch.id}.json`, { method: 'PATCH', body: JSON.stringify({ status: 'finished', winner: xoMatch.winner, board: xoMatch.board }) });
+            } else if (!xoMatch.board.includes('')) {
+                xoMatch.status = 'finished'; xoMatch.winner = null;
+                await fetch(`${FIREBASE_URL}/xo/${xoMatch.id}.json`, { method: 'PATCH', body: JSON.stringify({ status: 'finished', winner: null, board: xoMatch.board }) });
+            } else {
+                xoMatch.turn = xoMatch.turn === 'X' ? 'O' : 'X';
+                await fetch(`${FIREBASE_URL}/xo/${xoMatch.id}.json`, { method: 'PATCH', body: JSON.stringify({ board: xoMatch.board, turn: xoMatch.turn }) });
+            }
+            displayXOBoard();
+        };
+
+        window.xoResetBoard = async function() {
+            if (!xoMatch) return;
+            xoMatch.board = ['','','','','','','','',''];
+            xoMatch.turn = 'X';
+            xoMatch.status = 'playing';
+            xoMatch.winner = null;
+            await fetch(`${FIREBASE_URL}/xo/${xoMatch.id}.json`, { method: 'PATCH', body: JSON.stringify({ board: xoMatch.board, turn: xoMatch.turn, status: xoMatch.status, winner: null }) });
+            displayXOBoard();
+        };
+
+        // ========== 5. أخبار ==========
+        window.createPost = async function() {
+            const content = document.getElementById('postContent').value.trim();
+            const imageUrl = document.getElementById('postImageUrl').value.trim();
+            if (!content) return;
+            const post = { author: myName, emoji: myEmoji, content, imageUrl: imageUrl || null, timestamp: Date.now() };
+            await fetch(`${FIREBASE_URL}/posts.json`, { method: 'POST', body: JSON.stringify(post) });
+            document.getElementById('postContent').value = '';
+            document.getElementById('postImageUrl').value = '';
+        };
+
+        async function loadPosts() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/posts.json?orderBy="$key"&limitToLast=30`);
+                const data = await res.json();
+                if (!data) { postsFeed.innerHTML = '<p class="text-white/50 text-center py-4">لا توجد منشورات...</p>'; return; }
+                let html = '';
+                Object.keys(data).reverse().forEach(key => {
+                    const p = data[key];
+                    html += `<div class="post-card glass">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-2xl">${p.emoji || '📰'}</span>
+                            <span class="font-bold text-blue-300">${p.author || '?'}</span>
+                            <span class="text-[10px] text-white/30">${new Date(p.timestamp).toLocaleString('ar-EG')}</span>
+                        </div>
+                        <p class="text-sm text-white/90">${p.content}</p>
+                        ${p.imageUrl ? `<img src="${p.imageUrl}" class="post-image" onerror="this.style.display='none'">` : ''}
+                    </div>`;
+                });
+                postsFeed.innerHTML = html;
+            } catch(e) {}
+        }
+        loadPosts();
+        setInterval(loadPosts, 3000);
+
+        // ========== 6. رسم جماعي – لوحة 1 (دائم) ==========
+        async function loadDrawings() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/draw.json`);
+                const data = await res.json();
+                if (!data) { dCtx.clearRect(0,0,300,350); return; }
+                dCtx.clearRect(0,0,300,350);
+                Object.keys(data).forEach(key => {
+                    const d = data[key];
+                    if (d.clear) { dCtx.clearRect(0,0,300,350); return; }
+                    if (d.uid === myId) return;
+                    dCtx.beginPath(); dCtx.strokeStyle = d.color; dCtx.lineWidth = 4; dCtx.lineCap = 'round';
+                    dCtx.moveTo(d.lx, d.ly); dCtx.lineTo(d.x, d.y); dCtx.stroke();
+                    if (d.type === 'dot') { dCtx.beginPath(); dCtx.arc(d.x, d.y, 2, 0, 2*Math.PI); dCtx.fillStyle = d.color; dCtx.fill(); }
+                });
+            } catch(e) {}
+        }
+        loadDrawings(); setInterval(loadDrawings, 2000);
+
+        dCanvas.addEventListener('pointerdown', (e) => {
+            isDrawing = true; e.preventDefault();
+            const rect = dCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (dCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (dCanvas.height / rect.height);
+            lastPoint = { x, y };
+            dCtx.beginPath(); dCtx.arc(x, y, 2, 0, 2*Math.PI); dCtx.fillStyle = drawColor.value; dCtx.fill();
+            fetch(`${FIREBASE_URL}/draw.json`, { method: 'POST', body: JSON.stringify({ x, y, lx:x, ly:y, color: drawColor.value, uid: myId, type:'dot' }) });
+        });
+        dCanvas.addEventListener('pointermove', (e) => {
+            if (!isDrawing) return; e.preventDefault();
+            const rect = dCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (dCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (dCanvas.height / rect.height);
+            if (lastPoint) {
+                dCtx.beginPath(); dCtx.strokeStyle = drawColor.value; dCtx.lineWidth = 4; dCtx.lineCap = 'round';
+                dCtx.moveTo(lastPoint.x, lastPoint.y); dCtx.lineTo(x, y); dCtx.stroke();
+                if (!drawTimer) {
+                    drawTimer = setTimeout(() => {
+                        fetch(`${FIREBASE_URL}/draw.json`, { method: 'POST', body: JSON.stringify({ x, y, lx:lastPoint.x, ly:lastPoint.y, color: drawColor.value, uid: myId }) });
+                        drawTimer = null;
+                    }, 30);
+                }
+            }
+            lastPoint = { x, y };
+        });
+        dCanvas.addEventListener('pointerup', () => { isDrawing = false; lastPoint = null; if (drawTimer) { clearTimeout(drawTimer); drawTimer = null; } });
+        dCanvas.addEventListener('pointerleave', () => { isDrawing = false; lastPoint = null; if (drawTimer) { clearTimeout(drawTimer); drawTimer = null; } });
+        window.clearDraw = () => { dCtx.clearRect(0,0,300,350); fetch(`${FIREBASE_URL}/draw.json`, { method:'POST', body:JSON.stringify({ clear:true, uid:myId }) }); };
+
+        // ========== 7. رسم جماعي – لوحة 2 ==========
+        async function loadDrawings2() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/draw2.json`);
+                const data = await res.json(); if (!data) { dCtx2.clearRect(0,0,300,350); return; }
+                dCtx2.clearRect(0,0,300,350);
+                Object.keys(data).forEach(key => {
+                    const d = data[key]; if (d.clear) { dCtx2.clearRect(0,0,300,350); return; }
+                    if (d.uid === myId) return;
+                    dCtx2.beginPath(); dCtx2.strokeStyle = d.color; dCtx2.lineWidth = 4; dCtx2.lineCap = 'round';
+                    dCtx2.moveTo(d.lx, d.ly); dCtx2.lineTo(d.x, d.y); dCtx2.stroke();
+                    if (d.type === 'dot') { dCtx2.beginPath(); dCtx2.arc(d.x, d.y, 2, 0, 2*Math.PI); dCtx2.fillStyle = d.color; dCtx2.fill(); }
+                });
+            } catch(e) {}
+        }
+        loadDrawings2(); setInterval(loadDrawings2, 2000);
+
+        dCanvas2.addEventListener('pointerdown', (e) => {
+            isDrawing2 = true; e.preventDefault();
+            const rect = dCanvas2.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (dCanvas2.width / rect.width);
+            const y = (e.clientY - rect.top) * (dCanvas2.height / rect.height);
+            lastPoint2 = { x, y };
+            dCtx2.beginPath(); dCtx2.arc(x, y, 2, 0, 2*Math.PI); dCtx2.fillStyle = drawColor2.value; dCtx2.fill();
+            fetch(`${FIREBASE_URL}/draw2.json`, { method:'POST', body:JSON.stringify({ x, y, lx:x, ly:y, color: drawColor2.value, uid: myId, type:'dot' }) });
+        });
+        dCanvas2.addEventListener('pointermove', (e) => {
+            if (!isDrawing2) return; e.preventDefault();
+            const rect = dCanvas2.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (dCanvas2.width / rect.width);
+            const y = (e.clientY - rect.top) * (dCanvas2.height / rect.height);
+            if (lastPoint2) {
+                dCtx2.beginPath(); dCtx2.strokeStyle = drawColor2.value; dCtx2.lineWidth = 4; dCtx2.lineCap = 'round';
+                dCtx2.moveTo(lastPoint2.x, lastPoint2.y); dCtx2.lineTo(x, y); dCtx2.stroke();
+                if (!drawTimer2) {
+                    drawTimer2 = setTimeout(() => {
+                        fetch(`${FIREBASE_URL}/draw2.json`, { method:'POST', body:JSON.stringify({ x, y, lx:lastPoint2.x, ly:lastPoint2.y, color: drawColor2.value, uid: myId }) });
+                        drawTimer2 = null;
+                    }, 30);
+                }
+            }
+            lastPoint2 = { x, y };
+        });
+        dCanvas2.addEventListener('pointerup', () => { isDrawing2 = false; lastPoint2 = null; if (drawTimer2) { clearTimeout(drawTimer2); drawTimer2 = null; } });
+        dCanvas2.addEventListener('pointerleave', () => { isDrawing2 = false; lastPoint2 = null; if (drawTimer2) { clearTimeout(drawTimer2); drawTimer2 = null; } });
+        window.clearDraw2 = () => { dCtx2.clearRect(0,0,300,350); fetch(`${FIREBASE_URL}/draw2.json`, { method:'POST', body:JSON.stringify({ clear:true, uid:myId }) }); };
+
+        // ========== 8. بلياردو فردي 🎱 ==========
+        function initBilliards() {
+            billiardsBalls = [
+                { x: 80, y: 200, vx: 0, vy: 0, r: 8, color: 'white' },
+                { x: 200, y: 200, vx: 0, vy: 0, r: 8, color: 'red' }
+            ];
+            billiardsScore = 0;
+            document.getElementById('billiardsScore').innerText = '0 إصابة';
+        }
+        initBilliards();
+
+        function drawBilliards() {
+            if (!document.getElementById('tab-billiards').classList.contains('hidden')) {
+                bCtx.clearRect(0,0,320,350);
+                bCtx.fillStyle = '#14532d'; bCtx.fillRect(0,0,320,350);
+                // حفر بسيطة
+                bCtx.fillStyle = '#111'; 
+                [[20,20],[300,20],[20,330],[300,330]].forEach(p => { bCtx.beginPath(); bCtx.arc(p[0], p[1], 8, 0, 2*Math.PI); bCtx.fill(); });
+                // رسم الكرات
+                billiardsBalls.forEach(ball => {
+                    bCtx.beginPath(); bCtx.arc(ball.x, ball.y, ball.r, 0, 2*Math.PI);
+                    bCtx.fillStyle = ball.color; bCtx.shadowBlur = 6; bCtx.fill(); bCtx.shadowBlur = 0;
+                });
+                // خط التصويب
+                if (isAiming) {
+                    bCtx.beginPath(); bCtx.moveTo(aimStart.x, aimStart.y); bCtx.lineTo(aimEnd.x, aimEnd.y);
+                    bCtx.strokeStyle = 'white'; bCtx.lineWidth = 2; bCtx.stroke();
+                }
+                // فيزياء بسيطة
+                billiardsBalls.forEach((ball, i) => {
+                    ball.x += ball.vx; ball.y += ball.vy;
+                    ball.vx *= 0.98; ball.vy *= 0.98;
+                    if (Math.abs(ball.vx) < 0.01) ball.vx = 0;
+                    if (Math.abs(ball.vy) < 0.01) ball.vy = 0;
+                    if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -0.7; }
+                    if (ball.x > 320-ball.r) { ball.x = 320-ball.r; ball.vx *= -0.7; }
+                    if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -0.7; }
+                    if (ball.y > 350-ball.r) { ball.y = 350-ball.r; ball.vy *= -0.7; }
+                });
+                // تصادم
+                if (billiardsBalls.length > 1) {
+                    const b1 = billiardsBalls[0], b2 = billiardsBalls[1];
+                    const dx = b2.x - b1.x, dy = b2.y - b1.y, dist = Math.hypot(dx, dy);
+                    if (dist < b1.r + b2.r) {
+                        const angle = Math.atan2(dy, dx);
+                        const force = 2;
+                        b1.vx -= Math.cos(angle) * force; b1.vy -= Math.sin(angle) * force;
+                        b2.vx += Math.cos(angle) * force; b2.vy += Math.sin(angle) * force;
+                        if (Math.hypot(b1.vx, b1.vy) > 0.1 || Math.hypot(b2.vx, b2.vy) > 0.1) {
+                            billiardsScore++; document.getElementById('billiardsScore').innerText = billiardsScore + ' إصابة';
+                        }
+                    }
+                }
+                billiardsFrame = requestAnimationFrame(drawBilliards);
+            }
+        }
+        billiardsFrame = requestAnimationFrame(drawBilliards);
+
+        bCanvas.addEventListener('pointerdown', (e) => {
+            const rect = bCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (bCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (bCanvas.height / rect.height);
+            const cue = billiardsBalls[0];
+            if (Math.hypot(x - cue.x, y - cue.y) < cue.r + 10) {
+                isAiming = true;
+                aimStart = { x: cue.x, y: cue.y };
+                aimEnd = { x, y };
+            }
+        });
+        bCanvas.addEventListener('pointermove', (e) => {
+            if (!isAiming) return;
+            const rect = bCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (bCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (bCanvas.height / rect.height);
+            aimEnd = { x, y };
+        });
+        bCanvas.addEventListener('pointerup', (e) => {
+            if (isAiming) {
+                const cue = billiardsBalls[0];
+                const dx = aimEnd.x - aimStart.x, dy = aimEnd.y - aimStart.y;
+                cue.vx = -dx * 0.15; cue.vy = -dy * 0.15;
+                isAiming = false;
+            }
+        });
+        window.resetBilliards = initBilliards;
+
+        // ========== 9. تحدي الرسم + تصويت نعم/لا 🎯 ==========
+        challengeCanvas = document.getElementById('challengeCanvas');
+        challengeCtx = challengeCanvas.getContext('2d');
+        const challengeColor = document.getElementById('challengeColor');
+
+        async function loadVotes() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/drawChallenge/votes.json`);
+                const data = await res.json() || { yes: 0, no: 0 };
+                voteYesSpan.innerText = data.yes || 0;
+                voteNoSpan.innerText = data.no || 0;
+            } catch(e) {}
+        }
+        loadVotes();
+        if (voteInterval) clearInterval(voteInterval);
+        voteInterval = setInterval(loadVotes, 1000);
+
+        window.voteYes = async function() {
+            const res = await fetch(`${FIREBASE_URL}/drawChallenge/votes/yes.json`);
+            const current = (await res.json()) || 0;
+            await fetch(`${FIREBASE_URL}/drawChallenge/votes/yes.json`, { method: 'PUT', body: JSON.stringify(current + 1) });
+        };
+        window.voteNo = async function() {
+            const res = await fetch(`${FIREBASE_URL}/drawChallenge/votes/no.json`);
+            const current = (await res.json()) || 0;
+            await fetch(`${FIREBASE_URL}/drawChallenge/votes/no.json`, { method: 'PUT', body: JSON.stringify(current + 1) });
+        };
+        window.resetVotes = async function() {
+            await fetch(`${FIREBASE_URL}/drawChallenge/votes.json`, { method: 'PUT', body: JSON.stringify({ yes: 0, no: 0 }) });
+        };
+
+        // رسم تحدي الرسم (مشترك)
+        async function loadChallengeDrawings() {
+            try {
+                const res = await fetch(`${FIREBASE_URL}/drawChallenge/draw.json`);
+                const data = await res.json();
+                if (!data) { challengeCtx.clearRect(0,0,300,300); return; }
+                challengeCtx.clearRect(0,0,300,300);
+                Object.keys(data).forEach(key => {
+                    const d = data[key];
+                    if (d.clear) { challengeCtx.clearRect(0,0,300,300); return; }
+                    if (d.uid === myId) return;
+                    challengeCtx.beginPath(); challengeCtx.strokeStyle = d.color; challengeCtx.lineWidth = 4; challengeCtx.lineCap = 'round';
+                    challengeCtx.moveTo(d.lx, d.ly); challengeCtx.lineTo(d.x, d.y); challengeCtx.stroke();
+                    if (d.type === 'dot') { challengeCtx.beginPath(); challengeCtx.arc(d.x, d.y, 2, 0, 2*Math.PI); challengeCtx.fillStyle = d.color; challengeCtx.fill(); }
+                });
+            } catch(e) {}
+        }
+        setInterval(loadChallengeDrawings, 2000);
+
+        challengeCanvas.addEventListener('pointerdown', (e) => {
+            isDrawingChallenge = true; e.preventDefault();
+            const rect = challengeCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (challengeCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (challengeCanvas.height / rect.height);
+            lastPointChallenge = { x, y };
+            challengeCtx.beginPath(); challengeCtx.arc(x, y, 2, 0, 2*Math.PI); challengeCtx.fillStyle = challengeColor.value; challengeCtx.fill();
+            fetch(`${FIREBASE_URL}/drawChallenge/draw.json`, { method:'POST', body:JSON.stringify({ x, y, lx:x, ly:y, color: challengeColor.value, uid: myId, type:'dot' }) });
+        });
+        challengeCanvas.addEventListener('pointermove', (e) => {
+            if (!isDrawingChallenge) return; e.preventDefault();
+            const rect = challengeCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (challengeCanvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (challengeCanvas.height / rect.height);
+            if (lastPointChallenge) {
+                challengeCtx.beginPath(); challengeCtx.strokeStyle = challengeColor.value; challengeCtx.lineWidth = 4; challengeCtx.lineCap = 'round';
+                challengeCtx.moveTo(lastPointChallenge.x, lastPointChallenge.y); challengeCtx.lineTo(x, y); challengeCtx.stroke();
+                if (!drawTimerChallenge) {
+                    drawTimerChallenge = setTimeout(() => {
+                        fetch(`${FIREBASE_URL}/drawChallenge/draw.json`, { method:'POST', body:JSON.stringify({ x, y, lx:lastPointChallenge.x, ly:lastPointChallenge.y, color: challengeColor.value, uid: myId }) });
+                        drawTimerChallenge = null;
+                    }, 30);
+                }
+            }
+            lastPointChallenge = { x, y };
+        });
+        challengeCanvas.addEventListener('pointerup', () => { isDrawingChallenge = false; lastPointChallenge = null; if (drawTimerChallenge) { clearTimeout(drawTimerChallenge); drawTimerChallenge = null; } });
+        challengeCanvas.addEventListener('pointerleave', () => { isDrawingChallenge = false; lastPointChallenge = null; if (drawTimerChallenge) { clearTimeout(drawTimerChallenge); drawTimerChallenge = null; } });
+        window.clearChallengeDraw = () => { challengeCtx.clearRect(0,0,300,300); fetch(`${FIREBASE_URL}/drawChallenge/draw.json`, { method:'POST', body:JSON.stringify({ clear:true, uid:myId }) }); };
+
+        // ========== 10. الوضع الليلي/النهاري ==========
+        let currentTheme = localStorage.getItem('shia_theme') || 'dark';
+        if (currentTheme === 'light') { document.body.classList.add('light-mode'); document.getElementById('themeToggle').innerText = '☀️'; }
+        window.toggleTheme = () => {
+            document.body.classList.toggle('light-mode');
+            const isLight = document.body.classList.contains('light-mode');
+            localStorage.setItem('shia_theme', isLight ? 'light' : 'dark');
+            document.getElementById('themeToggle').innerText = isLight ? '☀️' : '🌙';
+        };
+
+        // ========== 11. تبديل التبويبات ==========
+        window.switchTab = (tab) => {
+            document.querySelectorAll('main').forEach(m => m.classList.add('hidden'));
+            const tabEl = document.getElementById(`tab-${tab}`);
+            if (tabEl) tabEl.classList.remove('hidden');
+            if (tab === 'arena' && arenaFrame) { cancelAnimationFrame(arenaFrame); arenaFrame = requestAnimationFrame(drawArena); }
+            if (tab === 'billiards') { if (billiardsFrame) cancelAnimationFrame(billiardsFrame); billiardsFram
